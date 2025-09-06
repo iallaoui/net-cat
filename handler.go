@@ -11,6 +11,7 @@ import (
 type Message struct {
 	Sender  string
 	Content string
+	Time    time.Time // zero value -> system message (no timestamp)
 }
 
 func IsLetter(text string) bool {
@@ -32,9 +33,9 @@ func handleConn(conn net.Conn) {
 		return
 	}
 
-	// Send welcome
+	// Send linux logo
 	if _, err := conn.Write(initialMsg); err != nil {
-		fmt.Println("Failed to send welcome:", err)
+		fmt.Println("Failed to send linux logo:", err)
 		return
 	}
 
@@ -66,7 +67,6 @@ func handleConn(conn net.Conn) {
 		break
 	}
 
-	// Ensure leave message runs no matter what
 	defer closeConn(name)
 
 	// Send chat history
@@ -88,8 +88,9 @@ func handleConn(conn net.Conn) {
 	// Message loop
 	buf := make([]byte, 1024)
 	for {
-		timestamp := time.Now().Format("2006-01-02 15:04:05")
-		prompt := fmt.Sprintf("[%s][%s]: ", timestamp, name)
+		// show prompt with *prompt time*
+		promptTime := time.Now().Format("2006-01-02 15:04:05")
+		prompt := fmt.Sprintf("[%s][%s]: ", promptTime, name)
 		conn.Write([]byte(prompt))
 
 		n, err := conn.Read(buf)
@@ -99,22 +100,28 @@ func handleConn(conn net.Conn) {
 			} else {
 				fmt.Println("Read error:", err)
 			}
-			break // trigger defer closeConn(name)
+			break
 		}
 		if n == 0 {
 			continue
 		}
 
 		text := strings.TrimSpace(string(buf[:n]))
-		if text == "" || !IsLetter(text) {
+		if text == "" {
+			continue
+		}
+		if !IsLetter(text) {
 			conn.Write([]byte("Invalid message.\n"))
 			continue
 		}
 
+		// use *send time* for the real message
+		sendTime := time.Now().Format("2006-01-02 15:04:05")
 		newMsg := Message{
 			Sender:  name,
-			Content: fmt.Sprintf("[%s][%s]: %s\n", timestamp, name, text),
+			Content: fmt.Sprintf("[%s][%s]: %s\n", sendTime, name, text),
 		}
+
 		mu.Lock()
 		messages = append(messages, newMsg)
 		mu.Unlock()
@@ -127,7 +134,7 @@ func closeConn(name string) {
 
 	conn := users[name]
 
-	// broadcast leave BEFORE closing connection
+	// broadcast leave before closing connection
 	leaveMsg := Message{
 		Sender:  name,
 		Content: fmt.Sprintf("%s has left our chat...\n", name),
