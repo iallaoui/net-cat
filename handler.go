@@ -11,7 +11,6 @@ import (
 type Message struct {
 	Sender  string
 	Content string
-	Time    time.Time // zero value -> system message (no timestamp)
 }
 
 func IsLetter(text string) bool {
@@ -88,7 +87,7 @@ func handleConn(conn net.Conn) {
 	// Message loop
 	buf := make([]byte, 1024)
 	for {
-		// show prompt with *prompt time*
+		// show prompt
 		promptTime := time.Now().Format("2006-01-02 15:04:05")
 		prompt := fmt.Sprintf("[%s][%s]: ", promptTime, name)
 		conn.Write([]byte(prompt))
@@ -115,7 +114,6 @@ func handleConn(conn net.Conn) {
 			continue
 		}
 
-		// use *send time* for the real message
 		sendTime := time.Now().Format("2006-01-02 15:04:05")
 		newMsg := Message{
 			Sender:  name,
